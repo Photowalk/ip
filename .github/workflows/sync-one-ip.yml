@@ -1,0 +1,65 @@
+name: Sync One IP upstream
+
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: one-ip-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Apply upstream changes
+        id: update
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=1cea733a934906ea3ee5290051d3687750aca4b4
+          if [[ -f .upstream-revision ]]; then
+            baseline=$(cat .upstream-revision)
+          fi
+          git fetch --no-tags https://github.com/zhihui-hu/one-ip.git refs/heads/main
+          next=$(git rev-parse FETCH_HEAD)
+          if [[ "$baseline" == "$next" ]]; then
+            exit 0
+          fi
+          git merge-base --is-ancestor "$baseline" "$next"
+          git diff --binary "$baseline" "$next" -- . ':(exclude).github' ':(exclude).upstream-revision' > "$RUNNER_TEMP/upstream.patch"
+          if [[ -s "$RUNNER_TEMP/upstream.patch" ]]; then
+            git apply --3way "$RUNNER_TEMP/upstream.patch"
+          fi
+          grep -Eq '^name = "ip"$' wrangler.toml
+          printf '%s\n' "$next" > .upstream-revision
+          git add .upstream-revision
+          printf 'changed=true\nrevision=%s\n' "$next" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.update.outputs.changed == 'true'
+        with:
+          node-version-file: .node-version
+      - name: Validate build and tests
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm test
+      - name: Push validated update
+        if: steps.update.outputs.changed == 'true'
+        env:
+          UPSTREAM_REVISION: ${{ steps.update.outputs.revision }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sync One IP upstream ${UPSTREAM_REVISION:0:12}"
+          git push origin HEAD:refs/heads/main
