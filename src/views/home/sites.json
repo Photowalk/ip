@@ -17,11 +17,18 @@
     "icon": "https://icons.duckduckgo.com/ip3/ip.cn.ico"
   },
   {
-    "name": "IP.SB",
+    "name": "ipbot",
     "type": "international",
     "method": "ip-json",
-    "url": "https://api.ip.sb/jsonip",
-    "icon": "https://icons.duckduckgo.com/ip3/ip.sb.ico"
+    "url": "https://api.ipbot.net/api/me",
+    "icon": "https://icons.duckduckgo.com/ip3/ipbot.net.ico"
+  },
+  {
+    "name": "Cloudflare IPv6",
+    "type": "international",
+    "method": "cftrace",
+    "domain": "[2606:4700:4700::1111]",
+    "icon": "https://icons.duckduckgo.com/ip3/cloudflare.com.ico"
   },
   {
     "name": "网易",
